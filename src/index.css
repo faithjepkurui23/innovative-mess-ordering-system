@@ -1,0 +1,68 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-canvas: #F6F9F7;
+  --color-surface: #FFFFFF;
+  --color-sage-wash: #EBF6EF;
+  --color-sage-tint: #D7ECE0;
+  --color-sage-border: #D2E4D9;
+  --color-brand: #1E964F;
+  --color-brand-btn: #188043;
+  --color-brand-hover: #146B38;
+  --color-ink: #1B2720;
+  --color-ink-muted: #4A5B51;
+  --color-ink-subtle: #64756B;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: #F6F9F7;
+    color: #1B2720;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    line-height: 1.55;
+  }
+
+  body {
+    background-color: #F6F9F7;
+    color: #1B2720;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+    letter-spacing: -0.015em;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.card-soft {
+  background-color: #FFFFFF;
+  border-radius: 0.75rem;
+  box-shadow: 0 1px 2px rgba(20, 74, 42, 0.05), 0 6px 20px -8px rgba(20, 74, 42, 0.08);
+}
+
+.card-soft-hover {
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.card-soft-hover:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 2px 6px rgba(20, 74, 42, 0.06), 0 12px 26px -10px rgba(20, 74, 42, 0.13);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-soft-hover,
+  .card-soft-hover:hover {
+    transition: none;
+    transform: none;
+  }
+}

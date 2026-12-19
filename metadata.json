@@ -1,0 +1,6 @@
+{
+  "name": "Innovative Mess System",
+  "description": "Real-time dining hall ordering, kitchen display, counter payment confirmation, and daily food sales analytics.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
