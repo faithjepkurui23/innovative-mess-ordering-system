@@ -1,0 +1,414 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------- Shared Primitives ----------
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isVerifiedEmail() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email is string
+        && request.auth.token.email.size() <= 120;
+    }
+
+    function callerStaffId() {
+      return request.auth.token.email.lower().replace('[^a-z0-9]', '_');
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedEmail()
+        && request.auth.token.email.lower() == 'faithjepkurui23@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin()
+        || (
+          isVerifiedEmail()
+          && exists(/databases/$(database)/documents/staff/$(callerStaffId()))
+          && get(/databases/$(database)/documents/staff/$(callerStaffId())).data.role == 'admin'
+          && get(/databases/$(database)/documents/staff/$(callerStaffId())).data.active == true
+        );
+    }
+
+    function isStaff() {
+      return isAdmin()
+        || (
+          isVerifiedEmail()
+          && exists(/databases/$(database)/documents/staff/$(callerStaffId()))
+          && get(/databases/$(database)/documents/staff/$(callerStaffId())).data.role == 'staff'
+          && get(/databases/$(database)/documents/staff/$(callerStaffId())).data.active == true
+        );
+    }
+
+    // ---------- Validation Blueprints ----------
+
+    function isSafeImageUrl(url) {
+      return url is string
+        && url.size() <= 500
+        && (
+          url == ''
+          || url.matches('^/src/assets/.*$')
+          || url.matches('^https://.*$')
+        );
+    }
+
+    function isValidMenuItem(data) {
+      return data.keys().hasAll([
+          'id', 'name', 'category', 'description', 'price',
+          'initialStock', 'soldCount', 'availableStock', 'isAvailable', 'imageUrl', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'name', 'category', 'description', 'price',
+          'initialStock', 'soldCount', 'availableStock', 'isAvailable', 'imageUrl', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 40
+        && data.description is string && data.description.size() <= 280
+        && data.price is number && data.price > 0 && data.price <= 100000
+        && data.initialStock is number && data.initialStock >= 0 && data.initialStock <= 10000
+        && data.soldCount is number && data.soldCount >= 0 && data.soldCount <= 100000
+        && data.availableStock is number && data.availableStock >= 0 && data.availableStock <= 10000
+        && data.isAvailable is bool
+        && isSafeImageUrl(data.imageUrl)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCategory(data) {
+      return data.keys().hasAll(['id', 'name', 'sortOrder', 'isActive', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'name', 'sortOrder', 'isActive', 'updatedAt'])
+        && isValidId(data.id)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 40
+        && data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 100
+        && data.isActive is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSettings(data) {
+      return data.keys().hasAll([
+          'messName', 'tagline', 'currency', 'orderingOpen',
+          'mpesaPaybillOrTill', 'estimatedPrepMinutes', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'messName', 'tagline', 'currency', 'orderingOpen',
+          'mpesaPaybillOrTill', 'estimatedPrepMinutes', 'updatedAt'
+        ])
+        && data.messName is string && data.messName.size() >= 1 && data.messName.size() <= 80
+        && data.tagline is string && data.tagline.size() <= 140
+        && data.currency == 'KES'
+        && data.orderingOpen is bool
+        && data.mpesaPaybillOrTill is string && data.mpesaPaybillOrTill.size() <= 40
+        && data.estimatedPrepMinutes is number && data.estimatedPrepMinutes >= 1 && data.estimatedPrepMinutes <= 120
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOrderItems(items) {
+      return items is list
+        && items.size() >= 1
+        && items.size() <= 20
+        && items[0] is map
+        && items[0].keys().hasAll(['itemId', 'name', 'quantity', 'unitPrice', 'ready'])
+        && items[0].keys().hasOnly(['itemId', 'name', 'quantity', 'unitPrice', 'ready'])
+        && isValidId(items[0].itemId)
+        && items[0].name is string && items[0].name.size() >= 1 && items[0].name.size() <= 80
+        && items[0].quantity is number && items[0].quantity >= 1 && items[0].quantity <= 50
+        && items[0].unitPrice is number && items[0].unitPrice > 0 && items[0].unitPrice <= 100000
+        && items[0].ready is bool;
+    }
+
+    function isValidOrder(data) {
+      return data.keys().hasAll([
+          'id', 'ticketNumber', 'customerName', 'customerUid', 'items',
+          'totalAmount', 'paymentMethod', 'paymentStatus', 'orderStatus',
+          'createdAt', 'updatedAt', 'readyAt', 'pickedUpAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ticketNumber', 'customerName', 'customerUid', 'items',
+          'totalAmount', 'paymentMethod', 'paymentStatus', 'orderStatus',
+          'createdAt', 'updatedAt', 'readyAt', 'pickedUpAt'
+        ])
+        && isValidId(data.id)
+        && data.ticketNumber is number && data.ticketNumber >= 1 && data.ticketNumber <= 10000000
+        && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 50
+        && data.customerUid is string && data.customerUid.size() <= 128
+        && isValidOrderItems(data.items)
+        && data.totalAmount is number && data.totalAmount > 0 && data.totalAmount <= 500000
+        && data.paymentMethod == 'M-Pesa'
+        && data.paymentStatus in ['Confirmed', 'Refunded']
+        && data.orderStatus in ['Received', 'Preparing', 'Ready for Pickup', 'Picked Up']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && (data.readyAt == null || data.readyAt is timestamp)
+        && (data.pickedUpAt == null || data.pickedUpAt is timestamp);
+    }
+
+    function isValidPayment(data) {
+      return data.keys().hasAll([
+          'id', 'orderId', 'ticketNumber', 'customerName', 'phoneMasked',
+          'mpesaRef', 'amount', 'method', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'orderId', 'ticketNumber', 'customerName', 'phoneMasked',
+          'mpesaRef', 'amount', 'method', 'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.orderId)
+        && data.ticketNumber is number && data.ticketNumber >= 1 && data.ticketNumber <= 10000000
+        && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 50
+        && data.phoneMasked is string && data.phoneMasked.size() <= 24
+        && data.mpesaRef is string && data.mpesaRef.size() >= 4 && data.mpesaRef.size() <= 32
+        && data.amount is number && data.amount > 0 && data.amount <= 500000
+        && data.method == 'M-Pesa'
+        && data.status in ['Confirmed', 'Refunded']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStaffMember(data) {
+      return data.keys().hasAll(['id', 'email', 'displayName', 'role', 'active', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'email', 'displayName', 'role', 'active', 'updatedAt'])
+        && isValidId(data.id)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 120
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.role in ['staff', 'admin']
+        && data.active is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidActiveTray(data) {
+      return data.keys().hasAll(['sessionId', 'customerName', 'items', 'totalAmount', 'updatedAt'])
+        && data.keys().hasOnly(['sessionId', 'customerName', 'items', 'totalAmount', 'updatedAt'])
+        && isValidId(data.sessionId)
+        && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 50
+        && data.items is list && data.items.size() >= 1 && data.items.size() <= 20
+        && data.items[0] is map
+        && data.items[0].keys().hasAll(['itemId', 'name', 'price', 'quantity'])
+        && data.items[0].keys().hasOnly(['itemId', 'name', 'price', 'quantity'])
+        && data.totalAmount is number && data.totalAmount > 0 && data.totalAmount <= 500000
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCounter(data) {
+      return data.keys().hasAll(['nextTicket', 'updatedAt'])
+        && data.keys().hasOnly(['nextTicket', 'updatedAt'])
+        && data.nextTicket is number && data.nextTicket >= 1 && data.nextTicket <= 10000000
+        && data.updatedAt is timestamp;
+    }
+
+    // ---------- Collection Rules ----------
+
+    match /menu/{itemId} {
+      allow get: if isValidId(itemId);
+      allow list: if true;
+
+      allow create: if isValidId(itemId)
+        && isValidMenuItem(incoming())
+        && incoming().id == itemId
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isValidId(itemId)
+        && isValidMenuItem(incoming())
+        && incoming().id == existing().id
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            // Narrowly scoped atomic stock deduction when a customer places an order
+            incoming().diff(existing()).affectedKeys().hasOnly(['soldCount', 'availableStock', 'updatedAt'])
+            && incoming().soldCount > existing().soldCount
+            && incoming().soldCount <= existing().soldCount + 50
+            && incoming().availableStock == existing().initialStock - incoming().soldCount
+            && incoming().availableStock >= 0
+          )
+        );
+
+      allow delete: if isValidId(itemId) && isAdmin();
+    }
+
+    match /categories/{categoryId} {
+      allow get: if isValidId(categoryId);
+      allow list: if true;
+
+      allow create: if isValidId(categoryId)
+        && isValidCategory(incoming())
+        && incoming().id == categoryId
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isValidId(categoryId)
+        && isValidCategory(incoming())
+        && incoming().id == existing().id
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow delete: if isValidId(categoryId) && isAdmin();
+    }
+
+    match /settings/{settingId} {
+      allow get: if settingId == 'system';
+      allow list: if isAdmin();
+
+      allow create, update: if settingId == 'system'
+        && isValidSettings(incoming())
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow delete: if false;
+    }
+
+    match /orders/{orderId} {
+      // Public tracking by unguessable order ID (no phone/email PII stored on order docs)
+      allow get: if isValidId(orderId);
+
+      // List strictly scoped: staff/admins see all; signed-in customers see only their own orders
+      allow list: if isStaff()
+        || (isSignedIn() && resource.data.customerUid == request.auth.uid);
+
+      // Public food ordering (Customer Portal requires no login)
+      allow create: if isValidId(orderId)
+        && isValidOrder(incoming())
+        && incoming().id == orderId
+        && (
+          incoming().customerUid == ''
+          || (isSignedIn() && incoming().customerUid == request.auth.uid)
+        )
+        && incoming().paymentMethod == 'M-Pesa'
+        && incoming().paymentStatus == 'Confirmed'
+        && incoming().orderStatus in ['Received', 'Preparing']
+        && incoming().readyAt == null
+        && incoming().pickedUpAt == null
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      // Action-based update with terminal state locking
+      allow update: if isValidId(orderId)
+        && isValidOrder(incoming())
+        && incoming().id == existing().id
+        && incoming().ticketNumber == existing().ticketNumber
+        && incoming().customerUid == existing().customerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            isStaff()
+            && existing().orderStatus != 'Picked Up'
+            && incoming().totalAmount == existing().totalAmount
+            && incoming().paymentMethod == existing().paymentMethod
+            && incoming().paymentStatus == existing().paymentStatus
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'items', 'orderStatus', 'readyAt', 'pickedUpAt', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isValidId(orderId) && isAdmin();
+    }
+
+    match /payments/{paymentId} {
+      // Strictly isolated PII / payment ledger: only Admins can read, list, update, delete
+      allow get: if isValidId(paymentId) && isAdmin();
+      allow list: if isAdmin();
+
+      allow create: if isValidId(paymentId)
+        && isValidPayment(incoming())
+        && incoming().id == paymentId
+        && incoming().method == 'M-Pesa'
+        && incoming().status == 'Confirmed'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/orders/$(incoming().orderId));
+
+      allow update: if isValidId(paymentId)
+        && isValidPayment(incoming())
+        && incoming().id == existing().id
+        && incoming().orderId == existing().orderId
+        && incoming().ticketNumber == existing().ticketNumber
+        && incoming().amount == existing().amount
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+
+      allow delete: if isValidId(paymentId) && isAdmin();
+    }
+
+    match /staff/{staffId} {
+      // User may check only their own verified role record; admins manage the directory
+      allow get: if isValidId(staffId)
+        && (isAdmin() || (isVerifiedEmail() && staffId == callerStaffId()));
+      allow list: if isAdmin();
+
+      allow create: if isValidId(staffId)
+        && isValidStaffMember(incoming())
+        && incoming().id == staffId
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isValidId(staffId)
+        && isValidStaffMember(incoming())
+        && incoming().id == existing().id
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow delete: if isValidId(staffId) && isAdmin();
+    }
+
+    match /activeTrays/{sessionId} {
+      allow get: if isValidId(sessionId);
+      allow list: if isStaff();
+
+      allow create, update: if isValidId(sessionId)
+        && isValidActiveTray(incoming())
+        && incoming().sessionId == sessionId
+        && incoming().updatedAt == request.time;
+
+      allow delete: if isValidId(sessionId);
+    }
+
+    match /counters/{counterId} {
+      allow get: if counterId == 'orders';
+      allow list: if false;
+
+      allow create: if counterId == 'orders'
+        && isValidCounter(incoming())
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if counterId == 'orders'
+        && isValidCounter(incoming())
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            incoming().nextTicket == existing().nextTicket + 1
+            && incoming().diff(existing()).affectedKeys().hasOnly(['nextTicket', 'updatedAt'])
+          )
+        );
+
+      allow delete: if false;
+    }
+  }
+}

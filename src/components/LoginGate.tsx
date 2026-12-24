@@ -1,105 +1,87 @@
 import { useState } from 'react';
-import { Lock } from 'lucide-react';
-import type { AuthRole } from '../types';
+import { ShieldCheck } from 'lucide-react';
 
 interface LoginGateProps {
-  role: AuthRole;
-  onSignIn: (role: AuthRole) => void;
+  role: 'staff' | 'admin';
+  onSignIn: (name: string) => void;
+  onCancel: () => void;
 }
 
-export function LoginGate({ role, onSignIn }: LoginGateProps) {
-  const [username, setUsername] = useState('');
-  const [password, setPassword] = useState('');
+export function LoginGate({ role, onSignIn, onCancel }: LoginGateProps) {
+  const [name, setName] = useState('');
+  const [error, setError] = useState<string | null>(null);
 
   const isAdmin = role === 'admin';
-  const title = isAdmin ? 'Admin Dashboard' : 'Kitchen Display';
+  const title = isAdmin ? 'Admin Dashboard Sign In' : 'Kitchen Staff Sign In';
   const subtitle = isAdmin
-    ? 'Admin sign-in screen for daily sales reports and menu management'
-    : 'Staff sign-in screen for live trays and order preparation';
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    setUsername('');
-    setPassword('');
-    onSignIn(role);
-  };
+    ? 'Sign in to manage menu dishes, stock levels, and daily sales.'
+    : 'Sign in to receive customer orders, check off items, and mark meals ready.';
 
   return (
-    <div>
-      <section className="bg-[#1E964F] text-white">
-        <div className="max-w-[1240px] mx-auto px-4 sm:px-6 py-10 sm:py-12 text-center">
-          <div className="text-xs font-medium text-[#D5F0DF] flex items-center justify-center gap-2">
-            <span>Innovative Mess</span>
-            <span aria-hidden="true">/</span>
-            <span>{title}</span>
+    <section className="max-w-md mx-auto my-12 px-4">
+      <div className="card-soft overflow-hidden">
+        <div className="bg-[#1E964F] px-6 py-6 text-white text-center">
+          <div className="w-12 h-12 rounded-xl bg-white/15 flex items-center justify-center mx-auto mb-3">
+            <ShieldCheck className="w-6 h-6" aria-hidden="true" />
           </div>
-          <h1 className="font-display text-2xl sm:text-4xl font-semibold tracking-tight mt-2 text-balance">
-            {isAdmin ? 'Admin Sign In' : 'Kitchen Staff Sign In'}
-          </h1>
-          <p className="text-sm text-[#D7ECE0] mt-2 max-w-xl mx-auto">{subtitle}</p>
+          <h1 className="font-display text-xl font-semibold">{title}</h1>
+          <p className="text-xs text-[#E6F5EC] mt-1.5 leading-relaxed">{subtitle}</p>
         </div>
-      </section>
 
-      <div className="max-w-md mx-auto px-4 py-12 sm:py-14">
-        <div className="card-soft overflow-hidden">
-          <div className="px-6 py-4 bg-[#EBF6EF] border-b border-[#D2E4D9] text-[#1E964F] flex items-center gap-2.5">
-            <Lock className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <h2 className="font-display text-base font-semibold">
-              {isAdmin ? 'Administrator Login' : 'Staff Login'}
-            </h2>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            const trimmed = name.trim();
+            if (trimmed.length < 2) {
+              setError('Please enter your name to continue.');
+              return;
+            }
+            onSignIn(trimmed);
+          }}
+          className="p-6 space-y-4"
+        >
+          <div>
+            <label htmlFor="gate-name" className="block text-xs font-medium text-[#4A5B51] mb-1.5">
+              {isAdmin ? 'Administrator Name' : 'Staff Member Name'}
+            </label>
+            <input
+              id="gate-name"
+              type="text"
+              autoFocus
+              value={name}
+              onChange={(e) => {
+                setName(e.target.value);
+                setError(null);
+              }}
+              placeholder={isAdmin ? 'e.g. Faith' : 'e.g. Peter'}
+              maxLength={40}
+              className="w-full px-3.5 py-2.5 text-sm bg-[#FAFDFB] border border-[#D2E4D9] rounded-lg text-[#1B2720] focus:outline-none focus:bg-white focus:border-[#1E964F]"
+            />
           </div>
 
-          <form onSubmit={handleSubmit} className="p-6 space-y-5">
-            <p className="text-sm text-[#4A5B51] leading-relaxed">
-              {isAdmin
-                ? 'Sign in to preview the Admin Dashboard layout and menu editor.'
-                : 'Sign in to preview the Kitchen Display layout and ticket board.'}
+          {error && (
+            <p className="text-xs font-medium text-[#B43E32] bg-[#FCF3F2] border border-[#F0D5D2] rounded-lg px-3.5 py-2.5">
+              {error}
             </p>
+          )}
 
-            <div>
-              <label
-                htmlFor={`${role}-username-input`}
-                className="block text-xs font-medium text-[#4A5B51] mb-1.5"
-              >
-                {isAdmin ? 'Admin ID or Email' : 'Staff ID'}
-              </label>
-              <input
-                id={`${role}-username-input`}
-                type="text"
-                autoFocus
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                placeholder={isAdmin ? 'e.g. admin@mess.edu' : 'e.g. chef-01'}
-                className="w-full px-3.5 py-2.5 text-sm border border-[#D2E4D9] rounded-lg bg-[#FAFDFB] text-[#1B2720] placeholder:text-[#7F8F85] focus:outline-none focus:bg-white focus:border-[#1E964F] transition-colors"
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor={`${role}-password-input`}
-                className="block text-xs font-medium text-[#4A5B51] mb-1.5"
-              >
-                Password
-              </label>
-              <input
-                id={`${role}-password-input`}
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Enter password"
-                className="w-full px-3.5 py-2.5 text-sm border border-[#D2E4D9] rounded-lg bg-[#FAFDFB] text-[#1B2720] placeholder:text-[#7F8F85] focus:outline-none focus:bg-white focus:border-[#1E964F] transition-colors"
-              />
-            </div>
-
+          <div className="flex items-center gap-3 pt-1">
+            <button
+              type="button"
+              onClick={onCancel}
+              className="flex-1 min-h-[42px] px-4 py-2 text-sm font-medium text-[#1B2720] bg-[#EBF6EF] hover:bg-[#D7ECE0] rounded-lg cursor-pointer"
+            >
+              Back to Menu
+            </button>
             <button
               type="submit"
-              className="w-full min-h-[44px] px-4 py-2.5 text-sm font-semibold text-white bg-[#1E964F] hover:bg-[#146B38] rounded-lg shadow-[0_1px_2px_rgba(20,74,42,0.12)] transition-colors cursor-pointer"
+              className="flex-1 min-h-[42px] px-4 py-2 text-sm font-semibold text-white bg-[#188043] hover:bg-[#146B38] rounded-lg cursor-pointer"
             >
-              Sign In
+              Continue
             </button>
-          </form>
-        </div>
+          </div>
+        </form>
       </div>
-    </div>
+    </section>
   );
 }
